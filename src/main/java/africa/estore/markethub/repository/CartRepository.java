@@ -1,7 +1,10 @@
 package africa.estore.markethub.repository;
 
-import africa.estore.markethub.model.Item;
+import africa.estore.markethub.model.Cart;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-public interface CartRepository extends JpaRepository<Item, String> {
+import java.util.Optional;
+
+public interface CartRepository extends JpaRepository<Cart, String> {
+    Optional<Cart> findByUserId(String userId);
 }

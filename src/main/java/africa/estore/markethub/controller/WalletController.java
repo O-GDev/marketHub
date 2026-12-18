@@ -1,35 +1,33 @@
 package africa.estore.markethub.controller;
 
 import africa.estore.markethub.dto.request.FundWalletRequest;
-import africa.estore.markethub.dto.response.PaystackPaymentResponse;
+import africa.estore.markethub.dto.response.PagedResponse;
 import africa.estore.markethub.dto.response.TransactionResponse;
 import africa.estore.markethub.dto.response.WalletResponse;
-import africa.estore.markethub.exception.WalletNotFoundException;
 import africa.estore.markethub.service.WalletService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
-@RequestMapping("/api/v1/users")
+@RequestMapping("/api/v1/wallet")
 @RequiredArgsConstructor
 public class WalletController {
-
     private final WalletService walletService;
 
-    @PostMapping("/{userId}/wallet/fund")
-    @ResponseStatus(HttpStatus.OK)
-    public ResponseEntity<PaystackPaymentResponse> fundWallet(
-            @PathVariable @NotBlank(message = "userId is required") String userId,
-            @Valid @RequestBody FundWalletRequest request) throws WalletNotFoundException {
-        return ResponseEntity.ok(walletService.fundWallet(request));
+    @GetMapping
+    public WalletResponse myWallet() {
+        return walletService.getMyWallet();
     }
 
+    @PostMapping("/fund")
+    public WalletResponse fund(@Valid @RequestBody FundWalletRequest request) {
+        return walletService.fundWallet(request);
+    }
+
+    @GetMapping("/transactions")
+    public PagedResponse<TransactionResponse> transactions(@RequestParam(defaultValue = "0") int page,
+                                                           @RequestParam(defaultValue = "20") int size) {
+        return walletService.myTransactions(page, size);
+    }
 }

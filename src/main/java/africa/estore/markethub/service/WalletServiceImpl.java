@@ -1,87 +1,99 @@
 package africa.estore.markethub.service;
 
-import africa.estore.markethub.dto.request.CreateTransactionRequest;
 import africa.estore.markethub.dto.request.FundWalletRequest;
-import africa.estore.markethub.dto.response.PaystackPaymentResponse;
+import africa.estore.markethub.dto.response.PagedResponse;
 import africa.estore.markethub.dto.response.TransactionResponse;
 import africa.estore.markethub.dto.response.WalletResponse;
-import africa.estore.markethub.exception.WalletNotFoundException;
-import africa.estore.markethub.integration.payment.PaymentService;
+import africa.estore.markethub.exception.ResourceNotFoundException;
 import africa.estore.markethub.model.Transaction;
+import africa.estore.markethub.model.TransactionStatus;
+import africa.estore.markethub.model.TransactionType;
 import africa.estore.markethub.model.User;
 import africa.estore.markethub.model.Wallet;
+import africa.estore.markethub.repository.TransactionRepository;
+import africa.estore.markethub.repository.UserRepository;
 import africa.estore.markethub.repository.WalletRepository;
-import lombok.AllArgsConstructor;
+import africa.estore.markethub.security.SecurityUtils;
+import lombok.RequiredArgsConstructor;
 import org.modelmapper.ModelMapper;
-import org.springframework.context.annotation.Lazy;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-
-import static africa.estore.markethub.model.TransactionType.CREDIT;
-
-@AllArgsConstructor
 @Service
+@RequiredArgsConstructor
 public class WalletServiceImpl implements WalletService {
     private final WalletRepository walletRepository;
+    private final TransactionRepository transactionRepository;
+    private final UserRepository userRepository;
     private final ModelMapper modelMapper;
-    @Lazy
-    private final TransactionService transactionService;
-    private final UserService userService;
-    private final PaymentService paymentService;
 
     @Override
+    @Transactional
     public WalletResponse createWalletFor(String userId) {
-        Wallet wallet = new Wallet();
-        wallet.setUserId(userId);
-        return modelMapper.map(walletRepository.save(wallet), WalletResponse.class);
+        return walletRepository.findByUserId(userId)
+                .map(this::toResponse)
+                .orElseGet(() -> {
+                    User user = userRepository.findById(userId).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                    Wallet wallet = new Wallet();
+                    wallet.setUser(user);
+                    wallet.setBalanceKobo(0L);
+                    return toResponse(walletRepository.save(wallet));
+                });
     }
 
     @Override
-    public List<TransactionResponse> retrieveTransactionsFor(String walletId, int page, int size) throws WalletNotFoundException {
-        Wallet wallet = getWalletWith(walletId);
-        return transactionService.getTransactionsBy(wallet.getId(), page, size);
-    }
-
-
-    @Override
-    public PaystackPaymentResponse fundWallet(FundWalletRequest fundWalletRequest) throws WalletNotFoundException {
-        User user = userService.getUser(fundWalletRequest.getUserId());
-        Wallet wallet = user.getWallet();
-        CreateTransactionRequest transactionRequest = modelMapper.map(fundWalletRequest, CreateTransactionRequest.class);
-        transactionRequest.setTransactionType(CREDIT);
-        Transaction transaction = transactionService.createTransaction(transactionRequest, wallet);
-        PaystackPaymentResponse paymentResponse = paymentService.initializeTransaction(user.getEmail(), fundWalletRequest.getAmount());
-        transaction.setReference(paymentResponse.getData().getReference());
-        transactionService.save(transaction);
-        return paymentResponse;
+    public WalletResponse getMyWallet() {
+        return toResponse(getWalletByUserId(SecurityUtils.currentUser().getId()));
     }
 
     @Override
-    public WalletResponse getWallet(String walletId) throws WalletNotFoundException {
-        return modelMapper.map(getWalletWith(walletId), WalletResponse.class);
+    @Transactional
+    public WalletResponse fundWallet(FundWalletRequest request) {
+        String userId = SecurityUtils.currentUser().getId();
+        Wallet wallet = getWalletByUserIdForUpdate(userId);
+        wallet.setBalanceKobo(wallet.getBalanceKobo() + request.getAmountKobo());
+        walletRepository.save(wallet);
+
+        Transaction tx = new Transaction();
+        tx.setWallet(wallet);
+        tx.setType(TransactionType.CREDIT);
+        tx.setAmountKobo(request.getAmountKobo());
+        tx.setStatus(TransactionStatus.COMPLETED);
+        transactionRepository.save(tx);
+
+        return toResponse(wallet);
     }
 
-
-    public Wallet getWalletWith(String walletId) throws WalletNotFoundException {
-        return walletRepository.findById(walletId)
-                .orElseThrow(() -> new WalletNotFoundException(
-                        String.format("wallet with id %s not found", walletId)));
-    }
     @Override
-    public void updateWallet(String walletId, long amount) throws WalletNotFoundException {
-        Wallet wallet = getWalletWith(walletId);
-        wallet.setBalance(amount);
-        modelMapper.map(walletRepository.save(wallet), WalletResponse.class);
-
+    public PagedResponse<TransactionResponse> myTransactions(int page, int size) {
+        if (page < 0) page = 0;
+        if (size < 1 || size > 100) size = 20;
+        String userId = SecurityUtils.currentUser().getId();
+        Page<Transaction> result = transactionRepository.findByWalletUserIdOrderByCreatedAtDesc(userId, PageRequest.of(page, size, Sort.by("createdAt").descending()));
+        return new PagedResponse<>(result.getContent().stream().map(t -> modelMapper.map(t, TransactionResponse.class)).toList(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
     @Override
-    public WalletResponse updateWallet(String walletId, Long amount) throws WalletNotFoundException {
-            Wallet wallet = getWalletWith(walletId);
-            wallet.setBalance(getWalletWith(walletId).getBalance() + amount);
-            walletRepository.save(wallet);
-            return modelMapper.map(getWalletWith(walletId), WalletResponse.class);
+    public Wallet getWalletByUserIdForUpdate(String userId) {
+        return walletRepository.findByUserIdForUpdate(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Wallet not found"));
+    }
 
+    @Override
+    public Wallet getWalletByUserId(String userId) {
+        return walletRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Wallet not found"));
+    }
+
+    private WalletResponse toResponse(Wallet wallet) {
+        WalletResponse r = new WalletResponse();
+        r.setId(wallet.getId());
+        r.setUserId(wallet.getUser().getId());
+        r.setBalanceKobo(wallet.getBalanceKobo());
+        return r;
     }
 }

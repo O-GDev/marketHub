@@ -1,25 +1,30 @@
 package africa.estore.markethub.model;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.time.LocalDateTime;
+
 @Entity
 @Getter
 @Setter
+@Table(name = "wallets")
 public class Wallet {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
-    private long balance;
-    private String userId;
+    @Column(nullable = false)
+    private long balanceKobo = 0L;
+    @OneToOne(optional = false)
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private User user;
+    @Version
+    private Long version;
     @CreationTimestamp
-    private String createdAt;
+    private LocalDateTime createdAt;
     @UpdateTimestamp
-    private String updatedAt;
+    private LocalDateTime updatedAt;
 }

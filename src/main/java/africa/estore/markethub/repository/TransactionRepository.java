@@ -9,5 +9,6 @@ import java.util.Optional;
 
 public interface TransactionRepository extends JpaRepository<Transaction, String> {
     Page<Transaction> findByWalletId(String walletId, Pageable pageable);
+    Page<Transaction> findByWalletUserIdOrderByCreatedAtDesc(String userId, Pageable pageable);
     Optional<Transaction> findByReference(String reference);
 }

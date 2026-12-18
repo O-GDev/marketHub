@@ -1,6 +1,5 @@
 package africa.estore.markethub.dto.response;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.ToString;
@@ -9,9 +8,10 @@ import lombok.ToString;
 @Setter
 @ToString
 public class PaystackData {
-        @JsonProperty("authorization_url")
-        private String authorizationUrl;
-        @JsonProperty("access_code")
-        private String accessCode;
-        private String reference;
+    private String authorization_url;
+    private String access_code;
+    private String reference;
+
+    public String getAuthorizationUrl() { return authorization_url; }
+    public String getAccessCode() { return access_code; }
 }

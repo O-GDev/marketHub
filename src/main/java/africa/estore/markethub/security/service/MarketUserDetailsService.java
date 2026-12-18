@@ -1,25 +1,23 @@
 package africa.estore.markethub.security.service;
 
 import africa.estore.markethub.model.User;
-import africa.estore.markethub.service.UserService;
-import lombok.AllArgsConstructor;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import africa.estore.markethub.repository.UserRepository;
+import africa.estore.markethub.security.AuthenticatedUser;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
-import java.util.Set;
-
-@Component
-@AllArgsConstructor
+@Service
+@RequiredArgsConstructor
 public class MarketUserDetailsService implements UserDetailsService {
-    private final UserService userService;
+    private final UserRepository userRepository;
+
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        User user = userService.getUserBy(username);
-        return new org.springframework.security.core.userdetails.User(user.getEmail(), user.getPassword(), Set.of(
-                new SimpleGrantedAuthority("ROLE_USER")
-        ));
+        User user = userRepository.findByEmail(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found"));
+        return new AuthenticatedUser(user.getId(), user.getEmail(), user.getPassword(), user.isActive(), user.getRoles());
     }
 }

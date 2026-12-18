@@ -7,6 +7,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class CreateTransactionRequest {
-    private Long amount;
+    private Long amountKobo;
     private TransactionType transactionType;
+    private String orderId;
+    private String reference;
 }

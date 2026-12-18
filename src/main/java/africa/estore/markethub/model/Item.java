@@ -1,6 +1,6 @@
 package africa.estore.markethub.model;
 
-import jakarta.persistence.Entity;
+import jakarta.persistence.*;
 import lombok.*;
 
 @Entity
@@ -9,8 +9,13 @@ import lombok.*;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@Table(name = "cart_items")
 public class Item {
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private String id;
     private String productId;
     private String productName;
-    private int quantity;
+    private Integer quantity;
+    private Long unitPriceKobo;
 }

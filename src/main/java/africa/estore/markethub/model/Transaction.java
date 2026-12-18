@@ -1,37 +1,39 @@
 package africa.estore.markethub.model;
 
-
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
 @Getter
 @Setter
+@Table(name = "transactions")
 public class Transaction {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
-    @ManyToOne
+    @ManyToOne(optional = false)
     private Wallet wallet;
+    @Enumerated(EnumType.STRING)
     private TransactionType type;
-    private BigDecimal amount;
+    @Column(nullable = false)
+    private Long amountKobo;
+    @Column(unique = true)
     private String reference;
     @CreationTimestamp
     private LocalDateTime createdAt;
+    @Enumerated(EnumType.STRING)
     private TransactionStatus status;
+    private String orderId;
 
     @PrePersist
     private void generateReference() {
-        String uuid = UUID.randomUUID().toString().replaceAll("-", "");
-        //TODO: replace magic numbers
-        this.reference = uuid.substring(uuid.length() - 10, uuid.length() - 1);
+        if (this.reference == null || this.reference.isBlank()) {
+            this.reference = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        }
     }
-
 }
