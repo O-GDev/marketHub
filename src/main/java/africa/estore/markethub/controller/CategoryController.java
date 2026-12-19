@@ -28,4 +28,22 @@ public class CategoryController {
     public List<CategoryResponse> list() {
         return categoryService.list();
     }
+
+    @GetMapping("/{id}")
+    public CategoryResponse get(@PathVariable String id) {
+        return categoryService.get(id);
+    }
+
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('VENDOR','ADMIN')")
+    public CategoryResponse update(@PathVariable String id, @Valid @RequestBody CategoryRequest request) {
+        return categoryService.update(id, request);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('ADMIN')")
+    public void delete(@PathVariable String id) {
+        categoryService.delete(id);
+    }
 }

@@ -9,6 +9,7 @@ public interface ProductService {
     ProductResponse addProduct(AddProductRequest addProductRequest);
     ProductResponse findProductById(String id);
     PagedResponse<ProductResponse> listProducts(String name, Long minPrice, Long maxPrice, String categoryId, Boolean inStock, int page, int size, String sort);
-    ProductResponse updateProduct(String id, UpdateProductRequest updateProductRequest);
+    PagedResponse<ProductResponse> myProducts(int page, int size);
+    ProductResponse updateProduct(String id, UpdateProductRequest request);
     void deleteProduct(String id);
 }

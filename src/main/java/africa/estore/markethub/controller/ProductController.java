@@ -37,6 +37,13 @@ public class ProductController {
         return productService.listProducts(name, minPrice, maxPrice, categoryId, inStock, page, size, sort);
     }
 
+    @GetMapping("/mine")
+    @PreAuthorize("hasAnyRole('VENDOR','ADMIN')")
+    public PagedResponse<ProductResponse> mine(@RequestParam(defaultValue = "0") int page,
+                                               @RequestParam(defaultValue = "20") int size) {
+        return productService.myProducts(page, size);
+    }
+
     @GetMapping("/{id}")
     public ProductResponse get(@PathVariable String id) {
         return productService.findProductById(id);

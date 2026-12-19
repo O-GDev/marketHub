@@ -25,6 +25,9 @@ public class Order {
     private OrderStatus status = OrderStatus.PENDING;
     @Column(nullable = false)
     private Long totalKobo;
+    @Column(length = 500)
+    private String shippingAddress;
+    private String paymentReference;
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
     @CreationTimestamp

@@ -34,6 +34,7 @@ public class OrderServiceImpl implements OrderService {
     private final UserRepository userRepository;
     private final WalletRepository walletRepository;
     private final TransactionRepository transactionRepository;
+    private final CartRepository cartRepository;
     private final ApplicationEventPublisher publisher;
 
     @Override
@@ -41,9 +42,36 @@ public class OrderServiceImpl implements OrderService {
     public OrderResponse placeOrder(PlaceOrderRequest request) {
         AuthenticatedUser current = SecurityUtils.currentUser();
         User customer = userRepository.findById(current.getId()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return toResponse(createOrder(customer, request));
+    }
+
+    @Override
+    @Transactional
+    public OrderResponse checkoutFromCart(String shippingAddress) {
+        AuthenticatedUser current = SecurityUtils.currentUser();
+        User customer = userRepository.findById(current.getId()).orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        Cart cart = cartRepository.findByUserId(current.getId()).orElseThrow(() -> new BadRequestException("Cart is empty"));
+        if (cart.getItems() == null || cart.getItems().isEmpty()) throw new BadRequestException("Cart is empty");
+        PlaceOrderRequest req = new PlaceOrderRequest();
+        req.setShippingAddress(shippingAddress);
+        req.setItems(cart.getItems().stream().map(i -> {
+            africa.estore.markethub.dto.request.OrderItemRequest oi = new africa.estore.markethub.dto.request.OrderItemRequest();
+            oi.setProductId(i.getProductId());
+            oi.setQuantity(i.getQuantity());
+            return oi;
+        }).toList());
+        Order saved = createOrder(customer, req);
+        cart.getItems().clear();
+        cart.setTotalAmount(0L);
+        cartRepository.save(cart);
+        return toResponse(saved);
+    }
+
+    private Order createOrder(User customer, PlaceOrderRequest request) {
         Order order = new Order();
         order.setCustomer(customer);
         order.setStatus(OrderStatus.PENDING);
+        order.setShippingAddress(request.getShippingAddress());
         long total = 0L;
         List<OrderItem> items = new ArrayList<>();
         for (var itemReq : request.getItems()) {
@@ -64,7 +92,7 @@ public class OrderServiceImpl implements OrderService {
         order.setTotalKobo(total);
         Order saved = orderRepository.save(order);
         publisher.publishEvent(new OrderPlacedEvent(saved.getId(), customer.getId(), saved.getTotalKobo()));
-        return toResponse(saved);
+        return saved;
     }
 
     @Override
@@ -81,7 +109,6 @@ public class OrderServiceImpl implements OrderService {
         if (wallet.getBalanceKobo() < order.getTotalKobo()) {
             throw new BadRequestException("Insufficient wallet balance");
         }
-        // decrement stock with checks
         for (OrderItem item : order.getItems()) {
             Product product = productRepository.findByIdForUpdate(item.getProduct().getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
@@ -103,6 +130,7 @@ public class OrderServiceImpl implements OrderService {
         transactionRepository.save(tx);
 
         order.setStatus(OrderStatus.PAID);
+        order.setPaymentReference(tx.getReference());
         Order saved = orderRepository.save(order);
         publisher.publishEvent(new OrderPaidEvent(saved.getId(), current.getId(), saved.getTotalKobo()));
         return toResponse(saved);
@@ -122,7 +150,7 @@ public class OrderServiceImpl implements OrderService {
         boolean customerOwner = order.getCustomer().getId().equals(current.getId());
 
         if (target == OrderStatus.CANCELLED) {
-            if (!(admin || customerOwner || vendorOwner)) throw new ForbiddenException("Access denied");
+            if (!(admin || customerOwner)) throw new ForbiddenException("Access denied");
         } else if (target == OrderStatus.SHIPPED || target == OrderStatus.DELIVERED) {
             if (!(admin || vendorOwner)) throw new ForbiddenException("Access denied");
         } else {
@@ -134,7 +162,6 @@ public class OrderServiceImpl implements OrderService {
         }
 
         if (target == OrderStatus.CANCELLED && order.getStatus() == OrderStatus.PAID) {
-            // refund
             Wallet wallet = walletRepository.findByUserIdForUpdate(order.getCustomer().getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Wallet not found"));
             wallet.setBalanceKobo(wallet.getBalanceKobo() + order.getTotalKobo());
@@ -146,9 +173,9 @@ public class OrderServiceImpl implements OrderService {
             tx.setStatus(TransactionStatus.COMPLETED);
             tx.setOrderId(order.getId());
             transactionRepository.save(tx);
-            // restock
             for (OrderItem item : order.getItems()) {
-                Product product = item.getProduct();
+                Product product = productRepository.findByIdForUpdate(item.getProduct().getId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
                 product.setStockQty(product.getStockQty() + item.getQuantity());
                 productRepository.save(product);
             }
@@ -200,6 +227,8 @@ public class OrderServiceImpl implements OrderService {
         r.setCustomerId(order.getCustomer().getId());
         r.setStatus(order.getStatus());
         r.setTotalKobo(order.getTotalKobo());
+        r.setShippingAddress(order.getShippingAddress());
+        r.setPaymentReference(order.getPaymentReference());
         r.setCreatedAt(order.getCreatedAt());
         r.setItems(order.getItems().stream().map(i -> {
             OrderItemResponse ir = new OrderItemResponse();

@@ -36,11 +36,12 @@ public class SecurityConfig {
                 .authenticationEntryPoint((req, res, e) -> writeError(res, req.getRequestURI(), 401, "Unauthorized", "Authentication required"))
                 .accessDeniedHandler((req, res, e) -> writeError(res, req.getRequestURI(), 403, "Forbidden", "Access denied")));
         http.authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/v1/auth/logout-all").authenticated()
                 .requestMatchers("/api/v1/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
-                .requestMatchers("/webhook").permitAll()
+                .requestMatchers("/webhook/**", "/api/v1/payments/webhook/**").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated());
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

@@ -7,6 +7,7 @@ import africa.estore.markethub.dto.response.PagedResponse;
 
 public interface OrderService {
     OrderResponse placeOrder(PlaceOrderRequest request);
+    OrderResponse checkoutFromCart(String shippingAddress);
     OrderResponse pay(String orderId);
     OrderResponse updateStatus(String orderId, UpdateOrderStatusRequest request);
     OrderResponse getOrder(String orderId);

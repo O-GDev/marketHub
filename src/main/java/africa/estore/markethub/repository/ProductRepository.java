@@ -29,4 +29,7 @@ public interface ProductRepository extends JpaRepository<Product, String>, JpaSp
 
     @EntityGraph(attributePaths = {"category", "vendor"})
     Page<Product> findByCategoryId(String categoryId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"category", "vendor"})
+    Page<Product> findByVendorId(String vendorId, Pageable pageable);
 }

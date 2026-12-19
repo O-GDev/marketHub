@@ -7,5 +7,8 @@ import java.util.List;
 
 public interface CategoryService {
     CategoryResponse create(CategoryRequest request);
+    CategoryResponse get(String id);
     List<CategoryResponse> list();
+    CategoryResponse update(String id, CategoryRequest request);
+    void delete(String id);
 }

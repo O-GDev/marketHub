@@ -85,6 +85,16 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    public PagedResponse<ProductResponse> myProducts(int page, int size) {
+        AuthenticatedUser current = SecurityUtils.currentUser();
+        if (page < 0) page = 0;
+        if (size < 1 || size > 100) size = 20;
+        Page<Product> result = productRepository.findByVendorId(current.getId(), PageRequest.of(page, size, Sort.by("createdAt").descending()));
+        List<ProductResponse> content = result.getContent().stream().map(this::toResponse).toList();
+        return new PagedResponse<>(content, result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
+    }
+
+    @Override
     @Transactional
     public ProductResponse updateProduct(String id, UpdateProductRequest request) {
         Product product = getProductById(id);

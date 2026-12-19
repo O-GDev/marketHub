@@ -14,6 +14,8 @@ public class OrderResponse {
     private String customerId;
     private OrderStatus status;
     private Long totalKobo;
+    private String shippingAddress;
+    private String paymentReference;
     private List<OrderItemResponse> items;
     private LocalDateTime createdAt;
 }

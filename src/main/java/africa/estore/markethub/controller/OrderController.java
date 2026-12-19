@@ -4,6 +4,7 @@ import africa.estore.markethub.dto.request.PlaceOrderRequest;
 import africa.estore.markethub.dto.request.UpdateOrderStatusRequest;
 import africa.estore.markethub.dto.response.OrderResponse;
 import africa.estore.markethub.dto.response.PagedResponse;
+import africa.estore.markethub.model.OrderStatus;
 import africa.estore.markethub.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,13 @@ public class OrderController {
         return orderService.placeOrder(request);
     }
 
+    @PostMapping("/checkout")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public OrderResponse checkout(@RequestParam(required = false) String shippingAddress) {
+        return orderService.checkoutFromCart(shippingAddress);
+    }
+
     @PostMapping("/{id}/pay")
     @PreAuthorize("hasRole('CUSTOMER')")
     public OrderResponse pay(@PathVariable String id) {
@@ -33,6 +41,14 @@ public class OrderController {
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasAnyRole('VENDOR','ADMIN','CUSTOMER')")
     public OrderResponse updateStatus(@PathVariable String id, @Valid @RequestBody UpdateOrderStatusRequest request) {
+        return orderService.updateStatus(id, request);
+    }
+
+    @PostMapping("/{id}/cancel")
+    @PreAuthorize("hasAnyRole('VENDOR','ADMIN','CUSTOMER')")
+    public OrderResponse cancel(@PathVariable String id) {
+        UpdateOrderStatusRequest request = new UpdateOrderStatusRequest();
+        request.setStatus(OrderStatus.CANCELLED);
         return orderService.updateStatus(id, request);
     }
 
