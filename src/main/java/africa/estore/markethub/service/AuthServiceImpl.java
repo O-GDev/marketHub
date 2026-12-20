@@ -41,11 +41,15 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final MailService mailService;
     private final ModelMapper modelMapper;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Value("${app.jwt.refresh-ttl-seconds:604800}")
     private long refreshTtlSeconds;
+
+    @Value("${app.mail.expose-token:false}")
+    private boolean exposeToken;
 
     @Override
     @Transactional
@@ -133,8 +137,9 @@ public class AuthServiceImpl implements AuthService {
             t.setUsed(false);
             passwordResetTokenRepository.save(t);
             rawHolder[0] = raw;
+            mailService.sendPasswordResetEmail(user.getEmail(), raw);
         });
-        return new MessageResponse("If the email exists, a reset token was created", rawHolder[0]);
+        return new MessageResponse("If the email exists, a reset link was sent", exposeToken ? rawHolder[0] : null);
     }
 
     @Override
@@ -182,8 +187,9 @@ public class AuthServiceImpl implements AuthService {
             t.setUsed(false);
             emailVerificationTokenRepository.save(t);
             rawHolder[0] = raw;
+            mailService.sendVerificationEmail(user.getEmail(), raw);
         });
-        return new MessageResponse("If the email exists, a verification token was created", rawHolder[0]);
+        return new MessageResponse("If the email exists, a verification link was sent", exposeToken ? rawHolder[0] : null);
     }
 
     private AuthResponse issueTokens(User user) {

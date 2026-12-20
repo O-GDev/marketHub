@@ -13,7 +13,27 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
+      - key: APP_PUBLIC_BASE_URL
+        sync: false
       - key: APP_ADMIN_EMAIL
         sync: false
       - key: APP_ADMIN_PASSWORD
         sync: false
+      - key: MAIL_ENABLED
+        value: "true"
+      - key: MAIL_HOST
+        sync: false
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        sync: false
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: MAIL_SMTP_AUTH
+        value: "true"
+      - key: MAIL_SMTP_STARTTLS
+        value: "true"
+      - key: MAIL_EXPOSE_TOKEN
+        value: "false"
